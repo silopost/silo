@@ -53,7 +53,9 @@ if [ "$want_mail" = 1 ]; then
   echo -n "Czekam na IMAP w mailserverze"
   ready=0
   for _ in $(seq 1 90); do
-    if "${COMPOSE[@]}" exec -T mailserver ss -lnt 2>/dev/null | grep -q ':143 '; then
+    # No pipe into grep -q: with pipefail its early exit can fail the pipeline (SC2337).
+    listening="$("${COMPOSE[@]}" exec -T mailserver ss -lnt 2>/dev/null || true)"
+    if grep -q ':143 ' <<<"$listening"; then
       ready=1
       break
     fi
@@ -70,7 +72,7 @@ if [ "$want_mail" = 1 ]; then
   for acc in "${ACCOUNTS[@]}"; do
     addr="${acc%%:*}"
     pass="${acc#*:}"
-    if printf '%s' "$existing" | grep -q "$addr"; then
+    if grep -q "$addr" <<<"$existing"; then
       echo "Konto $addr istnieje."
     else
       "${COMPOSE[@]}" exec -T mailserver setup email add "$addr" "$pass"
