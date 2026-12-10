@@ -1,13 +1,13 @@
 From: =?utf-8?B?TWFydGEgV2nFm25pZXdza2E=?= <marta.wisniewska@example.com>
-To: Dev One <dev1@silo.test>
+To: Dev One <dev1@marshmail.test>
 Subject: =?utf-8?B?T2ZlcnRhIHNlcndlcsOzdyDigJMg?=
  =?utf-8?B?d2Vyc2phIDIgKHptaWFuYSB6?= =?utf-8?B?YWtyZXN1KQ==?=
 Date: Tue, 03 Nov 2026 09:00:00 +0100
 Message-ID: <seed-t2b@example.com>
-In-Reply-To: <seed-t2s@silo.test>
-References: <seed-t2a@example.com> <seed-t2s@silo.test>
+In-Reply-To: <seed-t2s@marshmail.test>
+References: <seed-t2a@example.com> <seed-t2s@marshmail.test>
 MIME-Version: 1.0
-X-Seed: silo-dev
+X-Seed: marshmail-dev
 Content-Type: multipart/mixed; boundary="----=_seed_0009_m"
 
 ------=_seed_0009_m

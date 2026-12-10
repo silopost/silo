@@ -1,11 +1,11 @@
-# Overlay for docker-compose.backup-test.yml: silo-server in mode local (Silo accounts, TOTP,
-# admin panel) for the silo-web e2e tests (e2e/local-auth.e2e.ts). The default IMAP/SMTP server
-# (mailserver) stays, so a user can add the dev1@silo.test mailbox.
-#   docker compose -p silo-bt -f docker-compose.backup-test.yml -f docker-compose.local-auth.yml up -d --build
-#   echo 'admin-e2e-password' | docker compose -p silo-bt -f docker-compose.backup-test.yml \
-#     -f docker-compose.local-auth.yml exec -T silo-server /silo-server user add \
-#     --email admin@silo.test --admin --password-stdin
+# Overlay for docker-compose.backup-test.yml: marshmail-server in mode local (Marshmail accounts, TOTP,
+# admin panel) for the marshmail-web e2e tests (e2e/local-auth.e2e.ts). The default IMAP/SMTP server
+# (mailserver) stays, so a user can add the dev1@marshmail.test mailbox.
+#   docker compose -p marshmail-bt -f docker-compose.backup-test.yml -f docker-compose.local-auth.yml up -d --build
+#   echo 'admin-e2e-password' | docker compose -p marshmail-bt -f docker-compose.backup-test.yml \
+#     -f docker-compose.local-auth.yml exec -T marshmail-server /marshmail-server user add \
+#     --email admin@marshmail.test --admin --password-stdin
 services:
-  silo-server:
+  marshmail-server:
     environment:
-      SILO_AUTH_MODE: local
+      MARSHMAIL_AUTH_MODE: local

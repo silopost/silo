@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generates the seed/mail/*.eml corpus (CRLF) and seed/mail/manifest.yaml.
 // Usage: node scripts/gen-seed.mjs   (the output is committed; the generator stays for reproducibility)
-// Fictional data: domains silo.test and example.com. Dates: November 2026.
+// Fictional data: domains marshmail.test and example.com. Dates: November 2026.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,15 +95,15 @@ const P = {
   anna: ["Anna Kowalska", "anna.kowalska@example.com"],
   piotr: ["Piotr Nowak", "piotr.nowak@example.com"],
   marta: ["Marta Wiśniewska", "marta.wisniewska@example.com"],
-  jan: ["Jan Dąbrowski", "jan.dabrowski@silo.test"],
+  jan: ["Jan Dąbrowski", "jan.dabrowski@marshmail.test"],
   ewa: ["Ewa Zielińska", "ewa.zielinska@example.com"],
   tomek: ["Tomasz Lewandowski", "t.lewandowski@example.com"],
-  dev1: ["Dev One", "dev1@silo.test"],
-  dev2: ["Dev Two", "dev2@silo.test"],
-  dev3: ["Dev Three", "dev3@silo.test"],
+  dev1: ["Dev One", "dev1@marshmail.test"],
+  dev2: ["Dev Two", "dev2@marshmail.test"],
+  dev3: ["Dev Three", "dev3@marshmail.test"],
   shop: ["Sklep Przykład", "billing@shop.example.com"],
-  news: ["Biuletyn Silo Test", "news@news.example.com"],
-  ci: ["CI Silo", "ci@build.example.com"],
+  news: ["Biuletyn Marshmail Test", "news@news.example.com"],
+  ci: ["CI Marshmail", "ci@build.example.com"],
 };
 const addr = (k, cs = "utf-8") => `${encWord(P[k][0], cs)} <${P[k][1]}>`;
 
@@ -212,7 +212,7 @@ for (let i = 0; i < 6; i++) {
   const n = 38 + i;
   const day = 1 + Math.floor(i / 2);
   const hh = i % 2 ? "18:00" : "07:00";
-  msg({ key: `news${n}`, from: "news", to: ["dev1"], subj: `Biuletyn Silo Test #${n}: nowości tygodnia`, date: `2026-11-0${day} ${hh}`,
+  msg({ key: `news${n}`, from: "news", to: ["dev1"], subj: `Biuletyn Marshmail Test #${n}: nowości tygodnia`, date: `2026-11-0${day} ${hh}`,
     body: L(`Biuletyn #${n}`, "Najnowsze wpisy: wydajność IMAP, wątki, skróty klawiszowe.", "Wypisz się: https://news.example.com/unsubscribe"),
     html: html(`Biuletyn #${n}`, [`Najnowsze wpisy: <a href="https://news.example.com/n/${n}">wydajność IMAP</a>, wątki, skróty klawiszowe.`, '<small>Wypisz się: <a href="https://news.example.com/unsubscribe">tutaj</a></small>']) });
 }
@@ -228,7 +228,7 @@ for (const [i, kind] of [[153, "pdf"], [154, "pdf"], [155, "csv"]]) {
 for (const [k, subj, who, day] of [["img1", "Logo nowego produktu", "ewa", "2026-11-03 11:00"], ["img2", "Zdjęcie ze spotkania", "tomek", "2026-11-04 12:15"]]) {
   msg({ key: k, from: who, to: ["dev1"], subj, date: day, inline: true,
     body: L(`${subj} (obraz osadzony w HTML).`),
-    html: `<html><body><p>${subj}:</p><p><img src="cid:${k}@silo.test" alt="obraz" width="1" height="1"></p></body></html>` });
+    html: `<html><body><p>${subj}:</p><p><img src="cid:${k}@marshmail.test" alt="obraz" width="1" height="1"></p></body></html>` });
 }
 
 // additional single messages
@@ -247,7 +247,7 @@ for (let i = 0; i < 16; i++) {
 }
 
 // additional messages injected with APPEND into INBOX
-msg({ key: "fwd", via: "append", flags: "\\Seen $Forwarded", from: "news", to: ["dev1"], subj: "Biuletyn Silo Test #37: archiwum", date: "2026-10-30 07:00",
+msg({ key: "fwd", via: "append", flags: "\\Seen $Forwarded", from: "news", to: ["dev1"], subj: "Biuletyn Marshmail Test #37: archiwum", date: "2026-10-30 07:00",
   body: L("Archiwalne wydanie biuletynu #37 (dodane przez APPEND z flagą $Forwarded).") });
 msg({ key: "nomid", via: "append", noMid: true, flags: "\\Flagged", from: "tomek", to: ["dev1"], subj: "Zaproszenie bez identyfikatora", date: "2026-11-04 15:00",
   body: L("Ta wiadomość celowo nie ma nagłówka Message-ID.", "", "Tomasz") });
@@ -293,12 +293,12 @@ function build(m) {
     if (m.refsMode !== "in-reply-to") h.push(fold("References", refsOf(m).join(" ")));
   }
   h.push("MIME-Version: 1.0");
-  h.push("X-Seed: silo-dev");
+  h.push("X-Seed: marshmail-dev");
   const mk = (n) => `----=_seed_${m.n}_${n}`;
   let alt;
   if (m.html && m.inline) {
     const rel = [`Content-Type: multipart/related; boundary="${mk("r")}"`, "", `--${mk("r")}`, textPart(m.html, cs, m.cte, "html"),
-      `--${mk("r")}`, 'Content-Type: image/png; name="obraz.png"', "Content-Transfer-Encoding: base64", `Content-ID: <${m.key}@silo.test>`, 'Content-Disposition: inline; filename="obraz.png"', "", b64(PNG), `--${mk("r")}--`].join("\r\n");
+      `--${mk("r")}`, 'Content-Type: image/png; name="obraz.png"', "Content-Transfer-Encoding: base64", `Content-ID: <${m.key}@marshmail.test>`, 'Content-Disposition: inline; filename="obraz.png"', "", b64(PNG), `--${mk("r")}--`].join("\r\n");
     alt = [`Content-Type: multipart/alternative; boundary="${mk("a")}"`, "", `--${mk("a")}`, textPart(m.body, cs, m.cte), `--${mk("a")}`, rel, `--${mk("a")}--`].join("\r\n");
   } else if (m.html && m.body) {
     alt = [`Content-Type: multipart/alternative; boundary="${mk("a")}"`, "", `--${mk("a")}`, textPart(m.body, cs, m.cte), `--${mk("a")}`, textPart(m.html, cs, m.cte, "html"), `--${mk("a")}--`].join("\r\n");

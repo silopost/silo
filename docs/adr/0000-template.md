@@ -2,7 +2,7 @@
 
 - **Status:** Proposed | Accepted | Rejected | Superseded by NNNN
 - **Date:** YYYY-MM-DD
-- **Applies to:** silo-server | silo-web | silo
+- **Applies to:** marshmail-server | marshmail-web | marshmail
 
 ## Context
 

@@ -1,10 +1,10 @@
 From: =?utf-8?B?U2tsZXAgUHJ6eWvFgmFk?= <billing@shop.example.com>
-To: Dev One <dev1@silo.test>
+To: Dev One <dev1@marshmail.test>
 Subject: Faktura FV/2026/11/0153
 Date: Sun, 01 Nov 2026 08:00:00 +0100
 Message-ID: <seed-inv153@shop.example.com>
 MIME-Version: 1.0
-X-Seed: silo-dev
+X-Seed: marshmail-dev
 Content-Type: multipart/mixed; boundary="----=_seed_0044_m"
 
 ------=_seed_0044_m

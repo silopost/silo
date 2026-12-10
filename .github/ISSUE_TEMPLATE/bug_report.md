@@ -16,7 +16,7 @@ labels: bug
 
 ## Environment
 
-- Versions: silo / silo-server / silo-web:
+- Versions: marshmail / marshmail-server / marshmail-web:
 - Mail server (e.g. Dovecot 2.3, Gmail IMAP):
 - Browser and operating system:
 

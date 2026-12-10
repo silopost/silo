@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Runs the phase 5 definition of done (metadata backup -> loss of Silo data -> restore + sync) on a
-# separate stack docker-compose.backup-test.yml (project silo-bt; the dev stack is not touched):
+# Runs the phase 5 definition of done (metadata backup -> loss of Marshmail data -> restore + sync) on a
+# separate stack docker-compose.backup-test.yml (project marshmail-bt; the dev stack is not touched):
 #   a. a fresh stack (down -v, up -d --build), waiting for healthz and the mail server;
-#   b. seed (scripts/seed-mail.sh) into dev1@silo.test;
+#   b. seed (scripts/seed-mail.sh) into dev1@marshmail.test;
 #   c. sign-in, waiting for sync-status `live` (initial sync time);
 #   d. metadata: user label Backup-Test on 2 INBOX threads, archiving 1 thread,
 #      a draft with an attachment (synced to Drafts), a draft scheduled for +1 h (SCHEDULED),
@@ -10,36 +10,36 @@
 #      snapshot A: INBOX (without ids and pendingSync, labels by name), the number of Backup-Test threads,
 #      SNOOZED (subject and wake time), filters (labels by name);
 #   e. scripts/backup.sh metadata;
-#   f. removal of the Silo containers and volumes (pgdata, blobs). The DoD says `down -v`; what matters
-#      here are the Silo volumes: the mail server (dms-mail) plays the external IMAP server, as in production;
-#   g. up silo-server (empty database, migrations), scripts/restore.sh metadata;
+#   f. removal of the Marshmail containers and volumes (pgdata, blobs). The DoD says `down -v`; what matters
+#      here are the Marshmail volumes: the mail server (dms-mail) plays the external IMAP server, as in production;
+#   g. up marshmail-server (empty database, migrations), scripts/restore.sh metadata;
 #   h. sign-in, waiting for `live`, for 2 threads with Backup-Test and the snooze (job metadata_restore);
 #   i. comparison of snapshots A and B, the draft (subject, body, attachment with its size), SCHEDULED,
 #      SNOOZED, the filter with its label by name;
 #   j. PASS/FAIL and timings.
-# Options: --keep (keep the silo-bt stack; default down -v of the silo-bt project), -h/--help.
-# Environment: SILO_BT_PG_PORT (15432), SILO_BT_SERVER_PORT (18080), SILO_BT_IMAP_PORT (11143),
-#   SILO_BT_SMTP_PORT (12525), SILO_BT_SUBMISSION_PORT (11587), SILO_BT_TIMEOUT (s, default 180).
-# Requires: docker compose, curl, the sibling repository ../silo-server. Exit code: 0 = PASS, 1 = FAIL.
+# Options: --keep (keep the marshmail-bt stack; default down -v of the marshmail-bt project), -h/--help.
+# Environment: MARSHMAIL_BT_PG_PORT (15432), MARSHMAIL_BT_SERVER_PORT (18080), MARSHMAIL_BT_IMAP_PORT (11143),
+#   MARSHMAIL_BT_SMTP_PORT (12525), MARSHMAIL_BT_SUBMISSION_PORT (11587), MARSHMAIL_BT_TIMEOUT (s, default 180).
+# Requires: docker compose, curl, the sibling repository ../marshmail-server. Exit code: 0 = PASS, 1 = FAIL.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-export SILO_COMPOSE_FILE=docker-compose.backup-test.yml
-export COMPOSE_PROJECT_NAME=silo-bt
-export SILO_BT_PG_PORT="${SILO_BT_PG_PORT:-15432}"
-export SILO_BT_SERVER_PORT="${SILO_BT_SERVER_PORT:-18080}"
-export SILO_BT_IMAP_PORT="${SILO_BT_IMAP_PORT:-11143}"
-export SILO_BT_SMTP_PORT="${SILO_BT_SMTP_PORT:-12525}"
-export SILO_BT_SUBMISSION_PORT="${SILO_BT_SUBMISSION_PORT:-11587}"
-TIMEOUT="${SILO_BT_TIMEOUT:-180}"
-BASE="http://localhost:$SILO_BT_SERVER_PORT"
-USER_EMAIL=dev1@silo.test
+export MARSHMAIL_COMPOSE_FILE=docker-compose.backup-test.yml
+export COMPOSE_PROJECT_NAME=marshmail-bt
+export MARSHMAIL_BT_PG_PORT="${MARSHMAIL_BT_PG_PORT:-15432}"
+export MARSHMAIL_BT_SERVER_PORT="${MARSHMAIL_BT_SERVER_PORT:-18080}"
+export MARSHMAIL_BT_IMAP_PORT="${MARSHMAIL_BT_IMAP_PORT:-11143}"
+export MARSHMAIL_BT_SMTP_PORT="${MARSHMAIL_BT_SMTP_PORT:-12525}"
+export MARSHMAIL_BT_SUBMISSION_PORT="${MARSHMAIL_BT_SUBMISSION_PORT:-11587}"
+TIMEOUT="${MARSHMAIL_BT_TIMEOUT:-180}"
+BASE="http://localhost:$MARSHMAIL_BT_SERVER_PORT"
+USER_EMAIL=dev1@marshmail.test
 PASSWORD=devpass1
 LABEL=Backup-Test
 FILTER=Backup-Filter
-COMPOSE=(docker compose -f "$SILO_COMPOSE_FILE")
+COMPOSE=(docker compose -f "$MARSHMAIL_COMPOSE_FILE")
 KEEP=0
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; }
@@ -57,7 +57,7 @@ tmp="$(mktemp -d)"
 cleanup() {
   rm -rf "$tmp"
   if [ "$KEEP" = 1 ]; then
-    echo "Stos silo-bt pozostawiony (${COMPOSE[*]} down -v sprzata)."
+    echo "Stos marshmail-bt pozostawiony (${COMPOSE[*]} down -v sprzata)."
   else
     "${COMPOSE[@]}" down -v --remove-orphans > /dev/null 2>&1 || true
   fi
@@ -75,14 +75,14 @@ check() { # description command...
   if "$@"; then echo "  ok: $what"; else echo "  BLAD: $what" >&2; FAILS=$((FAILS + 1)); fi
 }
 
-# API call (cookie session, X-Silo-CSRF); body on stdout, HTTP error on stderr.
+# API call (cookie session, X-Marshmail-CSRF); body on stdout, HTTP error on stderr.
 CSRF=""
 ACC=""
 api() { # METHOD PATH [JSON]
   local m="$1" p="$2" code
   shift 2
   local args=(-sS --max-time 60 -b "$tmp/cookies" -c "$tmp/cookies" -X "$m" -o "$tmp/resp" -w '%{http_code}')
-  [ -z "$CSRF" ] || args+=(-H "X-Silo-CSRF: $CSRF")
+  [ -z "$CSRF" ] || args+=(-H "X-Marshmail-CSRF: $CSRF")
   [ $# -eq 0 ] || args+=(-H 'Content-Type: application/json' --data-binary "$1")
   code="$(curl "${args[@]}" "$BASE/api/v1$p")" || { echo "curl $m $p: blad polaczenia" >&2; return 1; }
   case "$code" in
@@ -100,9 +100,9 @@ count_threads() { { grep -o '"messageCount"' || true; } | wc -l | tr -d ' '; }
 pg_json() { # SQL (SELECT ... FROM s ...)
   local json
   json="$(cat)"
-  # shellcheck disable=SC2016 # $siloj$ is Postgres dollar quoting, the container expands $POSTGRES_*
+  # shellcheck disable=SC2016 # $marshmailj$ is Postgres dollar quoting, the container expands $POSTGRES_*
   {
-    printf 'WITH s AS (SELECT $siloj$%s$siloj$::jsonb AS j) ' "$json"
+    printf 'WITH s AS (SELECT $marshmailj$%s$marshmailj$::jsonb AS j) ' "$json"
     printf '%s;\n' "$1"
   } | "${COMPOSE[@]}" exec -T postgres sh -c 'psql -X -q -tA -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' | tr -d '\r'
 }
@@ -111,7 +111,7 @@ wait_healthz() {
   local t0
   t0=$(now_ms)
   until curl -fsS --max-time 3 "$BASE/healthz" > /dev/null 2>&1; do
-    [ $(($(now_ms) - t0)) -lt $((TIMEOUT * 1000)) ] || die "silo-server niedostepny pod $BASE po ${TIMEOUT} s"
+    [ $(($(now_ms) - t0)) -lt $((TIMEOUT * 1000)) ] || die "marshmail-server niedostepny pod $BASE po ${TIMEOUT} s"
     sleep 1
   done
 }
@@ -213,12 +213,12 @@ attachment_size() {
 t_all=$(now_ms)
 
 # a. Fresh stack.
-step "a. stos silo-bt (down -v, up -d --build)"
+step "a. stos marshmail-bt (down -v, up -d --build)"
 "${COMPOSE[@]}" down -v --remove-orphans > /dev/null 2>&1 || true
 "${COMPOSE[@]}" up -d --build > "$tmp/up.log" 2>&1 || { cat "$tmp/up.log" >&2; die "docker compose up"; }
 wait_healthz
 t0=$(now_ms)
-until "${COMPOSE[@]}" exec -T mailserver bash -c 'echo > /dev/tcp/127.0.0.1/25 && echo > /dev/tcp/127.0.0.1/143 && doveadm user dev1@silo.test' > /dev/null 2>&1; do
+until "${COMPOSE[@]}" exec -T mailserver bash -c 'echo > /dev/tcp/127.0.0.1/25 && echo > /dev/tcp/127.0.0.1/143 && doveadm user dev1@marshmail.test' > /dev/null 2>&1; do
   [ $(($(now_ms) - t0)) -lt $((TIMEOUT * 1000)) ] || die "serwer poczty nie wystartowal w ${TIMEOUT} s"
   sleep 2
 done
@@ -261,12 +261,12 @@ draft_body="<p>Tresc draftu $stamp</p>"
 head -c 3000 /dev/zero | tr '\0' 'x' > "$tmp/zalacznik.txt"
 att_size="$(wc -c < "$tmp/zalacznik.txt" | tr -d ' ')"
 # Relative file path: curl from Git Bash on Windows does not know /tmp/... paths
-upload="$(cd "$tmp" && curl -sS --fail-with-body --max-time 60 -b cookies -H "X-Silo-CSRF: $CSRF" -F 'file=@zalacznik.txt;type=text/plain' "$BASE/api/v1/uploads")" || die "upload: $upload"
+upload="$(cd "$tmp" && curl -sS --fail-with-body --max-time 60 -b cookies -H "X-Marshmail-CSRF: $CSRF" -F 'file=@zalacznik.txt;type=text/plain' "$BASE/api/v1/uploads")" || die "upload: $upload"
 upload_id="$(printf '%s' "$upload" | json_str id)"
 d1="$(api POST /drafts '{}')" || die "POST /drafts"
 d1_id="$(printf '%s' "$d1" | json_str id)"
 d1_ver="$(printf '%s' "$d1" | json_num version)"
-api PUT "/drafts/$d1_id" "{\"version\":$d1_ver,\"to\":[{\"email\":\"dev2@silo.test\"}],\"subject\":\"$draft_subject\",\"bodyHtml\":\"$draft_body\",\"attachmentIds\":[\"$upload_id\"],\"syncNow\":true}" > /dev/null || die "PUT /drafts/$d1_id"
+api PUT "/drafts/$d1_id" "{\"version\":$d1_ver,\"to\":[{\"email\":\"dev2@marshmail.test\"}],\"subject\":\"$draft_subject\",\"bodyHtml\":\"$draft_body\",\"attachmentIds\":[\"$upload_id\"],\"syncNow\":true}" > /dev/null || die "PUT /drafts/$d1_id"
 echo "  draft $d1_id z zalacznikiem $upload_id ($att_size B)"
 
 sched_subject="Backup scheduled $stamp"
@@ -274,7 +274,7 @@ send_at="$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)"
 d2="$(api POST /drafts '{}')" || die "POST /drafts"
 d2_id="$(printf '%s' "$d2" | json_str id)"
 d2_ver="$(printf '%s' "$d2" | json_num version)"
-api PUT "/drafts/$d2_id" "{\"version\":$d2_ver,\"to\":[{\"email\":\"dev2@silo.test\"}],\"subject\":\"$sched_subject\",\"bodyHtml\":\"<p>Zaplanowana $stamp</p>\"}" > /dev/null || die "PUT /drafts/$d2_id"
+api PUT "/drafts/$d2_id" "{\"version\":$d2_ver,\"to\":[{\"email\":\"dev2@marshmail.test\"}],\"subject\":\"$sched_subject\",\"bodyHtml\":\"<p>Zaplanowana $stamp</p>\"}" > /dev/null || die "PUT /drafts/$d2_id"
 api POST "/drafts/$d2_id/send" "{\"sendAt\":\"$send_at\"}" > /dev/null || die "zaplanowanie wysylki $d2_id"
 echo "  draft $d2_id zaplanowany na $send_at"
 
@@ -305,11 +305,11 @@ grep -q "|$LABEL\$" "$tmp/A-filters.txt" || die "przed backupem filtr bez etykie
 step "e. scripts/backup.sh metadata"
 bash scripts/backup.sh metadata --out "$tmp/backup" 2>&1 | sed 's/^/  /'
 [ "${PIPESTATUS[0]}" -eq 0 ] || die "backup.sh"
-backup_file="$(ls "$tmp"/backup/silo-metadata-*.json)"
+backup_file="$(ls "$tmp"/backup/marshmail-metadata-*.json)"
 
-# f. Loss of Silo data: containers + the pgdata and blobs volumes (dms-mail stays, see the header).
-step "f. usuniecie silo-server, postgres i wolumenow pgdata, blobs"
-"${COMPOSE[@]}" rm -sfv silo-server postgres blobs-init > /dev/null 2>&1
+# f. Loss of Marshmail data: containers + the pgdata and blobs volumes (dms-mail stays, see the header).
+step "f. usuniecie marshmail-server, postgres i wolumenow pgdata, blobs"
+"${COMPOSE[@]}" rm -sfv marshmail-server postgres blobs-init > /dev/null 2>&1
 for v in pgdata blobs; do
   vol="$(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter "label=com.docker.compose.volume=$v")"
   [ -n "$vol" ] || die "nie znaleziono wolumenu $v"
@@ -318,7 +318,7 @@ done
 
 # g. Fresh database and restore.
 step "g. up (pusta baza) i scripts/restore.sh metadata"
-"${COMPOSE[@]}" up -d silo-server > "$tmp/up2.log" 2>&1 || { cat "$tmp/up2.log" >&2; die "docker compose up"; }
+"${COMPOSE[@]}" up -d marshmail-server > "$tmp/up2.log" 2>&1 || { cat "$tmp/up2.log" >&2; die "docker compose up"; }
 wait_healthz
 t_restore=$(now_ms)
 bash scripts/restore.sh metadata "$backup_file" 2>&1 | sed 's/^/  /'

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **Applies to:** silo-server, silo-web
+- **Applies to:** marshmail-server, marshmail-web
 
 ## Context
 

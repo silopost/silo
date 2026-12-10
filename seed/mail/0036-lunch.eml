@@ -1,10 +1,10 @@
-From: Dev Two <dev2@silo.test>
-To: Dev One <dev1@silo.test>
+From: Dev Two <dev2@marshmail.test>
+To: Dev One <dev1@marshmail.test>
 Subject: Lunch?
 Date: Wed, 04 Nov 2026 11:30:00 +0100
-Message-ID: <seed-lunch@silo.test>
+Message-ID: <seed-lunch@marshmail.test>
 MIME-Version: 1.0
-X-Seed: silo-dev
+X-Seed: marshmail-dev
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: 7bit
 

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # E2E smoke test on a running dev stack (docker-compose.dev.yml), phase 2 definition of done:
-#   1. sign-in -> non-empty INBOX list through the API   < SILO_E2E_LIST_MAX_MS  (default 10000)
-#   2. swaks -> dev1@ -> `event: message.new` over SSE   < SILO_E2E_EVENT_MAX_MS (default 2000)
+#   1. sign-in -> non-empty INBOX list through the API   < MARSHMAIL_E2E_LIST_MAX_MS  (default 10000)
+#   2. swaks -> dev1@ -> `event: message.new` over SSE   < MARSHMAIL_E2E_EVENT_MAX_MS (default 2000)
 # Requires: the stack (scripts/dev-up.sh), curl, docker compose; swaks is in the mailserver container.
 # Full initial sync measurement: a fresh stack with the seed sent (scripts/seed-mail.sh) BEFORE the first
-# sign-in (the Silo account is created at the first sign-in); on later runs the list is there immediately.
-# Environment options: SILO_E2E_BASE (default http://localhost:$SILO_DEV_SERVER_PORT from .env),
-# SILO_E2E_USER/SILO_E2E_PASSWORD (dev1@silo.test / devpass1), SILO_E2E_MIN_INBOX (default 0).
+# sign-in (the Marshmail account is created at the first sign-in); on later runs the list is there immediately.
+# Environment options: MARSHMAIL_E2E_BASE (default http://localhost:$MARSHMAIL_DEV_SERVER_PORT from .env),
+# MARSHMAIL_E2E_USER/MARSHMAIL_E2E_PASSWORD (dev1@marshmail.test / devpass1), MARSHMAIL_E2E_MIN_INBOX (default 0).
 # Exit code: 0 = thresholds met, 1 = threshold exceeded or error, 2 = stack unavailable.
 # The phase 3 definition of done (UI, sending, undo, drafts, offline, a11y) is checked by Playwright in
-# silo-web: `npm run e2e` (silo-web README, section "End-to-end tests"); this script stays a quick API smoke test.
+# marshmail-web: `npm run e2e` (marshmail-web README, section "End-to-end tests"); this script stays a quick API smoke test.
 # The phase 4 definition of done (search, snooze, schedule send, filters, labels as keywords, settings,
-# shortcuts) is checked by the silo-web Playwright files e2e/{search,snooze,filters,schedule-send,labels-keywords,
+# shortcuts) is checked by the marshmail-web Playwright files e2e/{search,snooze,filters,schedule-send,labels-keywords,
 # settings,shortcuts}.e2e.ts (`npm run e2e -- --grep-invert @slow` without the tests that wait 2-4 min).
 set -euo pipefail
 
@@ -24,11 +24,11 @@ if [ -f .env ]; then
   . ./.env
   set +a
 fi
-BASE="${SILO_E2E_BASE:-http://localhost:${SILO_DEV_SERVER_PORT:-8080}}"
-USER_EMAIL="${SILO_E2E_USER:-dev1@silo.test}"
-PASSWORD="${SILO_E2E_PASSWORD:-devpass1}"
-LIST_MAX_MS="${SILO_E2E_LIST_MAX_MS:-10000}"
-EVENT_MAX_MS="${SILO_E2E_EVENT_MAX_MS:-2000}"
+BASE="${MARSHMAIL_E2E_BASE:-http://localhost:${MARSHMAIL_DEV_SERVER_PORT:-8080}}"
+USER_EMAIL="${MARSHMAIL_E2E_USER:-dev1@marshmail.test}"
+PASSWORD="${MARSHMAIL_E2E_PASSWORD:-devpass1}"
+LIST_MAX_MS="${MARSHMAIL_E2E_LIST_MAX_MS:-10000}"
+EVENT_MAX_MS="${MARSHMAIL_E2E_EVENT_MAX_MS:-2000}"
 COMPOSE=(docker compose -f docker-compose.dev.yml)
 
 tmp="$(mktemp -d)"
@@ -43,7 +43,7 @@ trap cleanup EXIT
 now_ms() { echo $(($(date +%s%N) / 1000000)); }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-curl -fsS --max-time 5 "$BASE/healthz" > /dev/null 2>&1 || { echo "silo-server niedostepny pod $BASE (scripts/dev-up.sh?)" >&2; exit 2; }
+curl -fsS --max-time 5 "$BASE/healthz" > /dev/null 2>&1 || { echo "marshmail-server niedostepny pod $BASE (scripts/dev-up.sh?)" >&2; exit 2; }
 
 # 1. Sign-in and initial sync.
 t0=$(now_ms)
@@ -53,7 +53,7 @@ curl -fsS --max-time 30 -c "$tmp/cookies" -X POST "$BASE/api/v1/session" \
 t_login=$(($(now_ms) - t0))
 
 list_ms=-1
-min_inbox="${SILO_E2E_MIN_INBOX:-0}"
+min_inbox="${MARSHMAIL_E2E_MIN_INBOX:-0}"
 while :; do
   elapsed=$(($(now_ms) - t0))
   body="$(curl -fsS --max-time 10 -b "$tmp/cookies" "$BASE/api/v1/threads?labelId=INBOX" 2> /dev/null || true)"
@@ -78,7 +78,7 @@ sleep 1
 : > "$tmp/sse.log"
 base_events="$(grep -c 'message.new' "$tmp/sse.log" || true)"
 
-subject="silo e2e smoke $(date +%s)"
+subject="marshmail e2e smoke $(date +%s)"
 # The start-up time of `docker compose exec` (~1-2 s on Windows) is not part of delivery:
 # we count from the moment swaks reported that Postfix accepted the message (end of exec),
 # and additionally report the time from the start of the command.

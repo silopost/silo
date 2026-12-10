@@ -8,8 +8,8 @@
 #                (Sent, INBOX) with flags and INTERNALDATE.
 #   --all        both modes in turn.
 # Options: --shuffle (random order), --delay <s> (pause between messages, e.g. 1 or 0.5),
-#          --to <address> (recipient/mailbox owner, default dev1@silo.test), -h/--help.
-# Environment: SILO_COMPOSE_FILE (default docker-compose.dev.yml; e.g. docker-compose.backup-test.yml).
+#          --to <address> (recipient/mailbox owner, default dev1@marshmail.test), -h/--help.
+# Environment: MARSHMAIL_COMPOSE_FILE (default docker-compose.dev.yml; e.g. docker-compose.backup-test.yml).
 # Note: the script does not check for duplicates - another run adds the messages again
 #       (clean start: docker compose -f docker-compose.dev.yml down -v).
 set -euo pipefail
@@ -18,13 +18,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows must not "fix" arguments for docker exec
 
-COMPOSE=(docker compose -f "${SILO_COMPOSE_FILE:-docker-compose.dev.yml}")
+COMPOSE=(docker compose -f "${MARSHMAIL_COMPOSE_FILE:-docker-compose.dev.yml}")
 MANIFEST=seed/mail/manifest.yaml
-REMOTE_DIR=/tmp/silo-seed
+REMOTE_DIR=/tmp/marshmail-seed
 MODE=smtp
 SHUFFLE=0
 DELAY=0
-TO=dev1@silo.test
+TO=dev1@marshmail.test
 
 usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -49,12 +49,12 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# Mailbox password: devN@silo.test -> devpassN, otherwise from SILO_SEED_PASSWORD (append mode only).
+# Mailbox password: devN@marshmail.test -> devpassN, otherwise from MARSHMAIL_SEED_PASSWORD (append mode only).
 password_for() {
-  if [[ "$1" =~ ^dev([0-9]+)@silo\.test$ ]]; then
+  if [[ "$1" =~ ^dev([0-9]+)@marshmail\.test$ ]]; then
     echo "devpass${BASH_REMATCH[1]}"
   else
-    echo "${SILO_SEED_PASSWORD:?ustaw SILO_SEED_PASSWORD dla konta $1}"
+    echo "${MARSHMAIL_SEED_PASSWORD:?ustaw MARSHMAIL_SEED_PASSWORD dla konta $1}"
   fi
 }
 

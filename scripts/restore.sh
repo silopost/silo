@@ -1,33 +1,36 @@
 #!/usr/bin/env bash
-# Restores a Silo instance from a scripts/backup.sh backup (docker compose stack).
+# Restores a Marshmail instance from a scripts/backup.sh backup (docker compose stack).
 #
 # Usage: scripts/restore.sh metadata FILE.json [--merge]
 #        scripts/restore.sh full FILE.dump [BLOBS.tar.gz] [--yes]
 #   metadata  on a running stack with an EMPTY database (no users; --merge: into existing ones):
-#             `migrate up`, then `silo-server import-metadata`. Accounts start an initial sync;
+#             `migrate up`, then `marshmail-server import-metadata`. Accounts start an initial sync;
 #             user labels and snoozes come back as synchronization progresses (job metadata_restore).
-#   full      stops silo-server, pg_restore --clean --if-exists of the whole database, optionally
-#             replaces the contents of the blob volume with the archive, starts silo-server.
+#   full      stops marshmail-server, pg_restore --clean --if-exists of the whole database, optionally
+#             replaces the contents of the blob volume with the archive, starts marshmail-server.
 #             Overwrites data: asks for confirmation (--yes skips the question; required without a terminal).
-# Environment: SILO_COMPOSE_FILE (default: COMPOSE_FILE from .env, else docker-compose.yml), COMPOSE_PROJECT_NAME (as in compose),
-#   SILO_TAR_IMAGE (default alpine:3.22), SILO_BLOBS_VOLUME (the volume name, when it cannot be determined).
-# Requires the same SILO_SECRET_KEY as the instance the backup comes from (mailbox passwords and TOTP
+# Environment: MARSHMAIL_COMPOSE_FILE (default: COMPOSE_FILE from .env, else docker-compose.yml), COMPOSE_PROJECT_NAME (as in compose),
+#   MARSHMAIL_TAR_IMAGE (default alpine:3.22), MARSHMAIL_BLOBS_VOLUME (the volume name, when it cannot be determined).
+# Requires the same MARSHMAIL_SECRET_KEY as the instance the backup comes from (mailbox passwords and TOTP
 # are encrypted with it). When FILE.sha256 lies next to the file, the checksum is verified.
+# Backups of Silopost, the former name of Marshmail (silo-metadata-<ts>.json, silo-db-<ts>.dump,
+# silo-blobs-<ts>.tar.gz, made by role silo) are accepted as they are: file names are not checked,
+# pg_restore --no-owner gives the objects to the role of this stack (docs/migrating-from-silopost.md).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows must not "fix" paths in docker arguments
 
-# SILO_COMPOSE_FILE: one file or a ":"-separated list (e.g. docker-compose.yml:deploy/http/docker-compose.yml).
+# MARSHMAIL_COMPOSE_FILE: one file or a ":"-separated list (e.g. docker-compose.yml:deploy/http/docker-compose.yml).
 # Unset: plain `docker compose`, which takes COMPOSE_FILE from the environment or .env (the production
-# variant), otherwise docker-compose.yml. Recreating silo-server (restore) needs the variant files.
+# variant), otherwise docker-compose.yml. Recreating marshmail-server (restore) needs the variant files.
 COMPOSE=(docker compose)
-if [ -n "${SILO_COMPOSE_FILE:-}" ]; then
-  IFS=: read -ra compose_files <<< "$SILO_COMPOSE_FILE"
+if [ -n "${MARSHMAIL_COMPOSE_FILE:-}" ]; then
+  IFS=: read -ra compose_files <<< "$MARSHMAIL_COMPOSE_FILE"
   for compose_file in "${compose_files[@]}"; do COMPOSE+=(-f "$compose_file"); done
 fi
-TAR_IMAGE="${SILO_TAR_IMAGE:-alpine:3.22}"
+TAR_IMAGE="${MARSHMAIL_TAR_IMAGE:-alpine:3.22}"
 MODE=""
 FILES=()
 MERGE=0
@@ -89,12 +92,12 @@ psql_q() {
 }
 
 # The prod image is distroless (no shell): exec the binary directly.
-silo_cli() { "${COMPOSE[@]}" exec -T silo-server /silo-server "$@"; }
+marshmail_cli() { "${COMPOSE[@]}" exec -T marshmail-server /marshmail-server "$@"; }
 
 blobs_volume() {
   local cid vol="" project
-  if [ -n "${SILO_BLOBS_VOLUME:-}" ]; then echo "$SILO_BLOBS_VOLUME"; return; fi
-  cid="$("${COMPOSE[@]}" ps -aq silo-server 2> /dev/null | head -n1 || true)"
+  if [ -n "${MARSHMAIL_BLOBS_VOLUME:-}" ]; then echo "$MARSHMAIL_BLOBS_VOLUME"; return; fi
+  cid="$("${COMPOSE[@]}" ps -aq marshmail-server 2> /dev/null | head -n1 || true)"
   if [ -n "$cid" ]; then
     vol="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data/blobs"}}{{.Name}}{{end}}{{end}}' "$cid")"
   fi
@@ -109,18 +112,18 @@ running postgres || die "postgres nie dziala (${COMPOSE[*]} up -d postgres)"
 for f in "${FILES[@]}"; do verify_checksum "$f"; done
 
 if [ "$MODE" = metadata ]; then
-  running silo-server || die "silo-server nie dziala (${COMPOSE[*]} up -d)"
+  running marshmail-server || die "marshmail-server nie dziala (${COMPOSE[*]} up -d)"
   # serve applies migrations at start-up; `migrate up` is idempotent and guarantees the schema.
-  silo_cli migrate up > /dev/null || die "migrate up nie powiodlo sie"
-  echo "schemat: $(silo_cli migrate version | tr -d '\r')"
+  marshmail_cli migrate up > /dev/null || die "migrate up nie powiodlo sie"
+  echo "schemat: $(marshmail_cli migrate version | tr -d '\r')"
   users="$(psql_q 'SELECT count(*) FROM users' | tr -d '\r ')"
   if [ "$users" != 0 ] && [ "$MERGE" = 0 ]; then
     die "baza ma juz $users uzytkownikow: odtwarzaj na pusta baze albo dodaj --merge"
   fi
   imp=(import-metadata --in -)
   [ "$MERGE" = 0 ] || imp+=(--merge)
-  silo_cli "${imp[@]}" < "${FILES[0]}" ||
-    die "import-metadata nie powiodl sie (ten sam SILO_SECRET_KEY co przy eksporcie?)"
+  marshmail_cli "${imp[@]}" < "${FILES[0]}" ||
+    die "import-metadata nie powiodl sie (ten sam MARSHMAIL_SECRET_KEY co przy eksporcie?)"
   echo "Gotowe. Konta synchronizuja sie od nowa; etykiety uzytkownika i snooze wroca po zakonczeniu"
   echo "initial sync (job metadata_restore). Wiadomosci zaplanowane wrocily do kolejki na swoj czas."
   exit 0
@@ -134,24 +137,24 @@ if [ "$YES" = 0 ]; then
   case "$answer" in y | Y | t | T) ;; *) die "przerwano" ;; esac
 fi
 
-if running silo-server; then
-  echo "zatrzymuje silo-server..."
-  quiet "${COMPOSE[@]}" stop silo-server
+if running marshmail-server; then
+  echo "zatrzymuje marshmail-server..."
+  quiet "${COMPOSE[@]}" stop marshmail-server
 fi
 echo "pg_restore ${FILES[0]}..."
 # shellcheck disable=SC2016 # the postgres container's shell expands the variables
 "${COMPOSE[@]}" exec -T postgres sh -c 'pg_restore --clean --if-exists --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "${FILES[0]}" ||
-  die "pg_restore nie powiodl sie (silo-server pozostaje zatrzymany)"
+  die "pg_restore nie powiodl sie (marshmail-server pozostaje zatrzymany)"
 
 if [ ${#FILES[@]} -eq 2 ]; then
   # The container (and the volume) may not exist yet: create it without starting.
-  [ -n "$("${COMPOSE[@]}" ps -aq silo-server)" ] || quiet "${COMPOSE[@]}" up --no-start silo-server
+  [ -n "$("${COMPOSE[@]}" ps -aq marshmail-server)" ] || quiet "${COMPOSE[@]}" up --no-start marshmail-server
   vol="$(blobs_volume)"
-  [ -n "$vol" ] || die "nie znaleziono wolumenu blobow; ustaw SILO_BLOBS_VOLUME"
+  [ -n "$vol" ] || die "nie znaleziono wolumenu blobow; ustaw MARSHMAIL_BLOBS_VOLUME"
   echo "bloby ${FILES[1]} -> wolumen $vol..."
   docker run --rm -i -v "$vol:/data" "$TAR_IMAGE" sh -c 'find /data -mindepth 1 -delete && tar xzf - -C /data' < "${FILES[1]}" ||
-    die "rozpakowanie blobow nie powiodlo sie (silo-server pozostaje zatrzymany)"
+    die "rozpakowanie blobow nie powiodlo sie (marshmail-server pozostaje zatrzymany)"
 fi
 
-quiet "${COMPOSE[@]}" up -d silo-server || die "start silo-server nie powiodl sie"
-echo "Gotowe: baza odtworzona, silo-server uruchomiony."
+quiet "${COMPOSE[@]}" up -d marshmail-server || die "start marshmail-server nie powiodl sie"
+echo "Gotowe: baza odtworzona, marshmail-server uruchomiony."

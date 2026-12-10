@@ -1,24 +1,24 @@
 # Caddy for the production stack, shared by two variants (README.md, "Quick start: production"):
-#   deploy/caddy/docker-compose.yml - SILO_SITE_ADDRESS = $SILO_DOMAIN: TLS via ACME (an internal
+#   deploy/caddy/docker-compose.yml - MARSHMAIL_SITE_ADDRESS = $MARSHMAIL_DOMAIN: TLS via ACME (an internal
 #                                     certificate for localhost), HTTP on :80 redirects to HTTPS;
-#   deploy/http/docker-compose.yml  - SILO_SITE_ADDRESS = http://:8080: plain HTTP, no certificates.
-# /api -> silo-server, everything else -> silo-web (SPA). silo-server sets the API security headers
-# (silo-server README, "Hardening"); here only for the SPA.
-{$SILO_SITE_ADDRESS} {
+#   deploy/http/docker-compose.yml  - MARSHMAIL_SITE_ADDRESS = http://:8080: plain HTTP, no certificates.
+# /api -> marshmail-server, everything else -> marshmail-web (SPA). marshmail-server sets the API security headers
+# (marshmail-server README, "Hardening"); here only for the SPA.
+{$MARSHMAIL_SITE_ADDRESS} {
 	# SSE: no compression or buffering (events must arrive immediately).
 	handle /api/v1/events {
-		reverse_proxy silo-server:8080 {
+		reverse_proxy marshmail-server:8080 {
 			flush_interval -1
 		}
 	}
 
 	handle /api/* {
 		encode zstd gzip
-		reverse_proxy silo-server:8080
+		reverse_proxy marshmail-server:8080
 	}
 
 	handle /healthz {
-		reverse_proxy silo-server:8080
+		reverse_proxy marshmail-server:8080
 	}
 
 	handle {
@@ -37,6 +37,6 @@
 		# HSTS only over HTTPS (browsers ignore it over HTTP, and it must not pin a plain-HTTP site).
 		@https protocol https
 		header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		reverse_proxy silo-web:80
+		reverse_proxy marshmail-web:80
 	}
 }

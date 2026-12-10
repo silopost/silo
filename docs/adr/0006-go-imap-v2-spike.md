@@ -2,13 +2,13 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **Applies to:** silo-server
+- **Applies to:** marshmail-server
 
 ## Context
 
 The sync engine relies on `QRESYNC`/`CONDSTORE`, `MOVE`/`COPYUID`, `IDLE`, `SPECIAL-USE` and keywords. The design assumed `github.com/emersion/go-imap/v2` (`imapclient`) with a thin `internal/imapx` layer, and required a spike **before** phase 2, because the library is in beta and the `QRESYNC` parameters of `SELECT` might not be exposed.
 
-Spike: `silo-server/internal/imapx/spike_test.go`, run with `-v`, against a real Dovecot `dovecot/dovecot:2.4.5` in testcontainers (`internal/testutil/imaptest`, profiles `full`, `no-condstore`, `no-move`). The tests pin the findings with assertions, so a library update that changes something breaks a test and forces a revision of this ADR. Version: **`go-imap/v2 v2.0.0-beta.8`** (the newest on the day of the spike; dependencies `go-message v0.18.2`, `go-sasl`).
+Spike: `marshmail-server/internal/imapx/spike_test.go`, run with `-v`, against a real Dovecot `dovecot/dovecot:2.4.5` in testcontainers (`internal/testutil/imaptest`, profiles `full`, `no-condstore`, `no-move`). The tests pin the findings with assertions, so a library update that changes something breaks a test and forces a revision of this ADR. Version: **`go-imap/v2 v2.0.0-beta.8`** (the newest on the day of the spike; dependencies `go-message v0.18.2`, `go-sasl`).
 
 ## Results
 
@@ -33,10 +33,10 @@ Spike: `silo-server/internal/imapx/spike_test.go`, run with `-v`, against a real
 | `IDLE` | native, with caveats | `Idle()` blocks until acknowledged, `IdleCommand.Close()` + `Wait()` end it; the connection keeps working after IDLE. The library restarts IDLE every **28 min** on its own (a constant; the design assumed 25 min) |
 | Unilateral data during IDLE | native | `Options.UnilateralDataHandler{Mailbox (NumMessages = EXISTS), Fetch, Expunge}`. EXISTS about 0.5 s after an APPEND from another connection, FETCH with a flag change after about 0.5 s. **Note:** the unilateral `FETCH` from Dovecot contains `FLAGS` and `MODSEQ`, but **no `UID`** (only the sequence number). The handler blocks the client's reader |
 | `LIST` with `RETURN (SPECIAL-USE)` | native | `ListOptions{ReturnSpecialUse, ReturnChildren, SelectSpecialUse}`, roles in `ListData.Attrs` (`imap.MailboxAttrSent` etc.) |
-| `CREATE ... USE (\Archive)` | supported by the library, **ignored by Dovecot** | `CreateOptions{SpecialUse}` sends a correct command and the server answers OK, but the role is not created (`LIST` without `\Archive`); Dovecot does not advertise `CREATE-SPECIAL-USE`. The role has to be assigned in the server configuration or stored in Silo |
+| `CREATE ... USE (\Archive)` | supported by the library, **ignored by Dovecot** | `CreateOptions{SpecialUse}` sends a correct command and the server answers OK, but the role is not created (`LIST` without `\Archive`); Dovecot does not advertise `CREATE-SPECIAL-USE`. The role has to be assigned in the server configuration or stored in Marshmail |
 | `STATUS (MESSAGES UIDNEXT UIDVALIDITY HIGHESTMODSEQ)` | native | `Status(mbox, &imap.StatusOptions{...}).Wait()` |
 | `LIST-STATUS` (`RETURN (STATUS (...))`) | native | `ListOptions.ReturnStatus`; `ListData.Status` filled in for all folders with one command |
-| Keywords | native | `Store(set, &imap.StoreFlags{Op: StoreFlagsAdd, Flags: {"$SiloSnoozed", "Praca"}})`; visible in `SelectedMailbox.Flags` after the store; `PERMANENTFLAGS \*` confirmed. The FETCH response also contains `\Recent` (IMAP4rev1), to be filtered out during ingest |
+| Keywords | native | `Store(set, &imap.StoreFlags{Op: StoreFlagsAdd, Flags: {"$MarshmailSnoozed", "Praca"}})`; visible in `SelectedMailbox.Flags` after the store; `PERMANENTFLAGS \*` confirmed. The FETCH response also contains `\Recent` (IMAP4rev1), to be filtered out during ingest |
 | `OBJECTID` (`EMAILID`) | missing on the server side | Dovecot 2.4.5 does not advertise OBJECTID in this configuration (it is treated as optional; the matcher falls back to `dedupe_key`). The library only knows the `CapObjectID` constant: `FetchOptions` has no `EMAILID`/`THREADID` (to be added when a server advertises them) |
 | Profiles `no-condstore`, `no-move` | OK | `imap_capability` in Dovecot 2.4 **replaces** the whole list (it is not additive), so the profiles list it explicitly. It only changes the advertisement; `IMAP4rev2` has to be hidden in `no-move`, because it implies MOVE and UIDPLUS. Dovecot still returns APPENDUID/COPYUID even without advertising UIDPLUS |
 
@@ -54,11 +54,11 @@ Not checked: `NOTIFY` (RFC 5465; the library only has the `CapNotify` constant, 
 
 **Workarounds that `imapx` must have in phase 2 (not implemented in this spike):**
 
-- **Our own message move** instead of `Client.Move` when MOVE is missing: `UID COPY` + `UID STORE \Deleted` + `UID EXPUNGE`. Without UIDPLUS: **do not** call `EXPUNGE` outside `Trash`/`Drafts`; in other folders copy + `\Deleted`, and leave the physical removal to the server or the user (for Silo a message with `\Deleted` is already "deleted"). Moving on such servers is therefore best effort.
+- **Our own message move** instead of `Client.Move` when MOVE is missing: `UID COPY` + `UID STORE \Deleted` + `UID EXPUNGE`. Without UIDPLUS: **do not** call `EXPUNGE` outside `Trash`/`Drafts`; in other folders copy + `\Deleted`, and leave the physical removal to the server or the user (for Marshmail a message with `\Deleted` is already "deleted"). Moving on such servers is therefore best effort.
 - **Unilateral FETCH without UID** (IDLE): do not trust UIDs from the handler; treat FETCH/EXISTS/EXPUNGE as an "INBOX changed" signal and run an incremental sync (`CHANGEDSINCE`).
 - **IDLE timer**: the library restarts IDLE every 28 min, in line with RFC 2177 (< 29 min), which is acceptable; the design value of 25 min is to be corrected to "≤ 28 min", or we use our own `Close()`+`Idle()` loop.
 - **Command timeouts**: all commands go through `Client.Await(ctx, ...)`.
-- **Folder roles**: do not rely on `CREATE ... USE`; for a newly created Archive keep the role in Silo (mapping by name) or require an existing folder.
+- **Folder roles**: do not rely on `CREATE ... USE`; for a newly created Archive keep the role in Marshmail (mapping by name) or require an existing folder.
 - **Unilateral handlers** must be fast (they block the reader): a buffered channel + a separate goroutine.
 
 ## Consequences

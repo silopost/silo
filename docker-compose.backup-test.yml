@@ -1,30 +1,30 @@
 # A separate stack for the backup and restore test (phase 5 definition of done): scripts/e2e-backup-restore.sh.
-# Its own project (silo-bt), volumes and host ports: it does not collide with the dev stack.
-# silo-server in the production image (--target prod, distroless, nonroot), without silo-web.
-# Requires the sibling repository ../silo-server.
-name: silo-bt
+# Its own project (marshmail-bt), volumes and host ports: it does not collide with the dev stack.
+# marshmail-server in the production image (--target prod, distroless, nonroot), without marshmail-web.
+# Requires the sibling repository ../marshmail-server.
+name: marshmail-bt
 
 services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_USER: silo
-      POSTGRES_PASSWORD: silo # test only
-      POSTGRES_DB: silo
-    ports: ["${SILO_BT_PG_PORT:-15432}:5432"]
+      POSTGRES_USER: marshmail
+      POSTGRES_PASSWORD: marshmail # test only
+      POSTGRES_DB: marshmail
+    ports: ["${MARSHMAIL_BT_PG_PORT:-15432}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       # -h 127.0.0.1: the temporary server of the initdb stage listens only on the socket, so it is not "ready"
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "silo", "-d", "silo"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "marshmail", "-d", "marshmail"]
       interval: 2s
       timeout: 3s
       retries: 30
 
-  # Mail server as in dev (the same configuration and accounts dev1-3@silo.test), its own volume.
-  # In the test it plays the role of the external IMAP server: its volume survives the "loss" of Silo.
+  # Mail server as in dev (the same configuration and accounts dev1-3@marshmail.test), its own volume.
+  # In the test it plays the role of the external IMAP server: its volume survives the "loss" of Marshmail.
   mailserver:
     image: ghcr.io/docker-mailserver/docker-mailserver:16
-    hostname: mail.silo.test
+    hostname: mail.marshmail.test
     environment:
       ENABLE_RSPAMD: "0"
       ENABLE_SPAMASSASSIN: "0"
@@ -40,9 +40,9 @@ services:
       - ./dev/dms/config:/tmp/docker-mailserver
       - dms-mail:/var/mail
     ports:
-      - "${SILO_BT_SMTP_PORT:-12525}:25"
-      - "${SILO_BT_IMAP_PORT:-11143}:143"
-      - "${SILO_BT_SUBMISSION_PORT:-11587}:587"
+      - "${MARSHMAIL_BT_SMTP_PORT:-12525}:25"
+      - "${MARSHMAIL_BT_IMAP_PORT:-11143}:143"
+      - "${MARSHMAIL_BT_SUBMISSION_PORT:-11587}:587"
 
   # The prod image runs as nonroot (65532): a new blob volume has to be handed over to it.
   blobs-init:
@@ -50,29 +50,29 @@ services:
     command: ["chown", "-R", "65532:65532", "/data/blobs"]
     volumes: [blobs:/data/blobs]
 
-  silo-server:
+  marshmail-server:
     build:
-      context: ../silo-server
+      context: ../marshmail-server
       target: prod
     volumes: [blobs:/data/blobs]
     environment:
-      SILO_HTTP_ADDR: ":8080"
-      SILO_LOG_FORMAT: text
-      SILO_LOG_LEVEL: info
-      SILO_DATABASE_URL: postgres://silo:silo@postgres:5432/silo?sslmode=disable
-      SILO_PUBLIC_URL: http://localhost:${SILO_BT_SERVER_PORT:-18080}
-      SILO_SECRET_KEY: ZGV2LW9ubHktZGV2LW9ubHktZGV2LW9ubHktZGV2MzI= # 32 B base64, test ONLY
-      SILO_AUTH_MODE: imap
-      SILO_DEFAULT_IMAP_HOST: mailserver
-      SILO_DEFAULT_IMAP_PORT: "143"
-      SILO_DEFAULT_IMAP_TLS: none
-      SILO_DEFAULT_SMTP_HOST: mailserver
-      SILO_DEFAULT_SMTP_PORT: "587"
-      SILO_DEFAULT_SMTP_TLS: none
-      SILO_ALLOW_INSECURE_TRANSPORT: "true"
-      SILO_UNDO_WINDOW: 1s # operations reach the IMAP server right away, so the backup does not lose them
+      MARSHMAIL_HTTP_ADDR: ":8080"
+      MARSHMAIL_LOG_FORMAT: text
+      MARSHMAIL_LOG_LEVEL: info
+      MARSHMAIL_DATABASE_URL: postgres://marshmail:marshmail@postgres:5432/marshmail?sslmode=disable
+      MARSHMAIL_PUBLIC_URL: http://localhost:${MARSHMAIL_BT_SERVER_PORT:-18080}
+      MARSHMAIL_SECRET_KEY: ZGV2LW9ubHktZGV2LW9ubHktZGV2LW9ubHktZGV2MzI= # 32 B base64, test ONLY
+      MARSHMAIL_AUTH_MODE: imap
+      MARSHMAIL_DEFAULT_IMAP_HOST: mailserver
+      MARSHMAIL_DEFAULT_IMAP_PORT: "143"
+      MARSHMAIL_DEFAULT_IMAP_TLS: none
+      MARSHMAIL_DEFAULT_SMTP_HOST: mailserver
+      MARSHMAIL_DEFAULT_SMTP_PORT: "587"
+      MARSHMAIL_DEFAULT_SMTP_TLS: none
+      MARSHMAIL_ALLOW_INSECURE_TRANSPORT: "true"
+      MARSHMAIL_UNDO_WINDOW: 1s # operations reach the IMAP server right away, so the backup does not lose them
     restart: on-failure # as in production: a temporarily missing database does not stop the stack
-    ports: ["${SILO_BT_SERVER_PORT:-18080}:8080"]
+    ports: ["${MARSHMAIL_BT_SERVER_PORT:-18080}:8080"]
     depends_on:
       postgres:
         condition: service_healthy

@@ -187,32 +187,32 @@ messages:
     via: smtp
     flags: ""
     date: "04-Nov-2026 10:00:00 +0100"
-  - file: 0038-biuletyn-silo-test-38-nowosci-tygodnia.eml
+  - file: 0038-biuletyn-marshmail-test-38-nowosci-tygod.eml
     folder: INBOX
     via: smtp
     flags: ""
     date: "01-Nov-2026 07:00:00 +0100"
-  - file: 0039-biuletyn-silo-test-39-nowosci-tygodnia.eml
+  - file: 0039-biuletyn-marshmail-test-39-nowosci-tygod.eml
     folder: INBOX
     via: smtp
     flags: ""
     date: "01-Nov-2026 18:00:00 +0100"
-  - file: 0040-biuletyn-silo-test-40-nowosci-tygodnia.eml
+  - file: 0040-biuletyn-marshmail-test-40-nowosci-tygod.eml
     folder: INBOX
     via: smtp
     flags: ""
     date: "02-Nov-2026 07:00:00 +0100"
-  - file: 0041-biuletyn-silo-test-41-nowosci-tygodnia.eml
+  - file: 0041-biuletyn-marshmail-test-41-nowosci-tygod.eml
     folder: INBOX
     via: smtp
     flags: ""
     date: "02-Nov-2026 18:00:00 +0100"
-  - file: 0042-biuletyn-silo-test-42-nowosci-tygodnia.eml
+  - file: 0042-biuletyn-marshmail-test-42-nowosci-tygod.eml
     folder: INBOX
     via: smtp
     flags: ""
     date: "03-Nov-2026 07:00:00 +0100"
-  - file: 0043-biuletyn-silo-test-43-nowosci-tygodnia.eml
+  - file: 0043-biuletyn-marshmail-test-43-nowosci-tygod.eml
     folder: INBOX
     via: smtp
     flags: ""
@@ -332,7 +332,7 @@ messages:
     via: smtp
     flags: ""
     date: "04-Nov-2026 16:54:00 +0100"
-  - file: 0067-biuletyn-silo-test-37-archiwum.eml
+  - file: 0067-biuletyn-marshmail-test-37-archiwum.eml
     folder: INBOX
     via: append
     flags: "\\Seen $Forwarded"

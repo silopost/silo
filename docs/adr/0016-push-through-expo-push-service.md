@@ -1,24 +1,24 @@
-# 0016. Push notifications of silo-mobile through the Expo Push Service
+# 0016. Push notifications of marshmail-mobile through the Expo Push Service
 
 - **Status:** Accepted
 - **Date:** 2026-11-25
-- **Applies to:** silo-server, silo-mobile, silo
+- **Applies to:** marshmail-server, marshmail-mobile, marshmail
 
 ## Context
 
-When `silo-mobile` is in the background it holds no SSE stream ([ADR 0001](0001-sse-vs-websocket.md)), so new mail needs a push notification (the requirement of phase 6: a notification in under 10 s). Platform push (FCM on Android, APNs on iOS) works only with credentials that belong to the publisher of the app: an FCM token is bound to the Firebase project compiled into the APK, and APNs keys belong to the Apple developer account that signs the app. A self-hosted instance has neither. This was deferred decision 20 of the plan ("a push gateway for self-hosted instances"), left open in [ADR 0010](0010-react-native-for-silo-mobile.md).
+When `marshmail-mobile` is in the background it holds no SSE stream ([ADR 0001](0001-sse-vs-websocket.md)), so new mail needs a push notification (the requirement of phase 6: a notification in under 10 s). Platform push (FCM on Android, APNs on iOS) works only with credentials that belong to the publisher of the app: an FCM token is bound to the Firebase project compiled into the APK, and APNs keys belong to the Apple developer account that signs the app. A self-hosted instance has neither. This was deferred decision 20 of the plan ("a push gateway for self-hosted instances"), left open in [ADR 0010](0010-react-native-for-marshmail-mobile.md).
 
 Constraints: the administrator of a self-hosted instance configures nothing for push (no Firebase, Apple or Expo keys) and does not build the app; the phone user installs nothing but the app; the same mechanism should serve iOS later; the payload must carry no message content ([ADR 0007](0007-bearer-tokens-for-native-clients.md), [threat model](../threat-model.md)).
 
 ## Decision
 
-**Silo sends push through the [Expo Push Service](https://docs.expo.dev/push-notifications/overview/); the app publisher owns the one-time configuration.**
+**Marshmail sends push through the [Expo Push Service](https://docs.expo.dev/push-notifications/overview/); the app publisher owns the one-time configuration.**
 
 - **Registration.** The app (`expo-notifications`) obtains an `ExpoPushToken` and registers it with `POST /devices` for its bearer session. A device belongs to exactly one session: the table `push_devices` (migration 000053) has `session_id` `UNIQUE` with `ON DELETE CASCADE`, so signing out or the expiry of the session ends the push. `provider` is constrained to `'expo'` (a column so that a second provider can be added), `account_ids bigint[]` with `NULL` meaning every account, `UNIQUE (provider, push_token)`. Other endpoints: `GET /devices/current`, `DELETE /devices/{id}`; `GET /meta` reports `push: {providers: ["expo"]}` (`[]` when push is off).
 - **Sending.** The server posts to `https://exp.host/--/api/v2/push/send` **without any credential** and checks the receipts at `.../push/getReceipts` about 15 minutes later (queue job `push.receipts`); `DeviceNotRegistered` deletes the device. Expo forwards the message to FCM (Android), in the future to APNs (iOS). The job `push.notify` runs about 2 s after the new message, which collapses a burst into one notification per device and account. A notification is sent only for a new message that stayed in INBOX: not during the initial sync, not for messages taken by filters, and not for read or own messages.
-- **Switch.** `SILO_PUSH_ENABLED` (default `true`); `false` removes the provider from `/meta` and `POST /devices` answers `403 push_disabled`. `SILO_PUSH_EXPO_SEND_URL` and `SILO_PUSH_EXPO_RECEIPTS_URL` exist for tests against a fake service only. The server contacts Expo only once a user has enabled notifications in the app.
+- **Switch.** `MARSHMAIL_PUSH_ENABLED` (default `true`); `false` removes the provider from `/meta` and `POST /devices` answers `403 push_disabled`. `MARSHMAIL_PUSH_EXPO_SEND_URL` and `MARSHMAIL_PUSH_EXPO_RECEIPTS_URL` exist for tests against a fake service only. The server contacts Expo only once a user has enabled notifications in the app.
 - **Payload.** To Expo and Google go the device token, a generic localized title ("New message" / "N new messages", en and pl) and `data: {v: 1, type: "mail", accountId, threadId, count}` with opaque identifiers. **Never** the sender, subject, body or an e-mail address; the app fetches the content through the API.
-- **Client.** A switch in Settings → Notifications with a choice of accounts, the Android channel `mail`, no system notification in the foreground (SSE is running), a tap opens the thread (`count === 1`) or the account's inbox. The build reads `SILO_GOOGLE_SERVICES_JSON` and `SILO_EAS_PROJECT_ID` at `expo prebuild`; without them the app works and push is unavailable.
+- **Client.** A switch in Settings → Notifications with a choice of accounts, the Android channel `mail`, no system notification in the foreground (SSE is running), a tap opens the thread (`count === 1`) or the account's inbox. The build reads `MARSHMAIL_GOOGLE_SERVICES_JSON` and `MARSHMAIL_EAS_PROJECT_ID` at `expo prebuild`; without them the app works and push is unavailable.
 - **The publisher's one-time setup:** an Expo project, a Firebase project, an FCM V1 key uploaded to Expo, and `google-services.json` plus the `projectId` in the build.
 
 State at the time of the decision: implemented and covered by automated tests (2026-11-25), **not yet verified on a physical device** and not released. The phase 6 definition of done for push (a notification in under 10 s, checked on a device) is therefore not met yet.

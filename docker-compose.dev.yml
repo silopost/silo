@@ -1,26 +1,26 @@
-# Dev stack. Requires the sibling repositories ../silo-server and ../silo-web.
+# Dev stack. Requires the sibling repositories ../marshmail-server and ../marshmail-web.
 services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_USER: silo
-      POSTGRES_PASSWORD: silo # dev only
-      POSTGRES_DB: silo
-    ports: ["${SILO_DEV_PG_PORT:-5432}:5432"]
+      POSTGRES_USER: marshmail
+      POSTGRES_PASSWORD: marshmail # dev only
+      POSTGRES_DB: marshmail
+    ports: ["${MARSHMAIL_DEV_PG_PORT:-5432}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "silo", "-d", "silo"]
+      test: ["CMD", "pg_isready", "-U", "marshmail", "-d", "marshmail"]
       interval: 2s
       timeout: 3s
       retries: 30
 
   # Reference IMAP/SMTP server (docker-mailserver 16 = Dovecot 2.4). Dev only: no TLS, no filters.
-  # Accounts dev1-3@silo.test: dev/dms/config/postfix-accounts.cf (passwords: README, dev section).
+  # Accounts dev1-3@marshmail.test: dev/dms/config/postfix-accounts.cf (passwords: README, dev section).
   mailserver:
     image: ghcr.io/docker-mailserver/docker-mailserver:16
-    hostname: mail.silo.test
+    hostname: mail.marshmail.test
     environment:
-      # slimmed down for dev: no filters or signing (not in Silo's scope)
+      # slimmed down for dev: no filters or signing (not in Marshmail's scope)
       ENABLE_RSPAMD: "0"
       ENABLE_SPAMASSASSIN: "0"
       ENABLE_CLAMAV: "0"
@@ -35,62 +35,62 @@ services:
       - ./dev/dms/config:/tmp/docker-mailserver
       - dms-mail:/var/mail
     ports:
-      - "${SILO_DEV_SMTP_PORT:-2525}:25"
-      - "${SILO_DEV_IMAP_PORT:-1143}:143"
-      - "${SILO_DEV_SUBMISSION_PORT:-1587}:587"
+      - "${MARSHMAIL_DEV_SMTP_PORT:-2525}:25"
+      - "${MARSHMAIL_DEV_IMAP_PORT:-1143}:143"
+      - "${MARSHMAIL_DEV_SUBMISSION_PORT:-1587}:587"
 
-  silo-server:
+  marshmail-server:
     build:
-      context: ../silo-server
+      context: ../marshmail-server
       target: dev
     command: air -c .air.toml
     volumes:
-      - ../silo-server:/src
+      - ../marshmail-server:/src
       - blobs:/data/blobs
     environment:
-      SILO_HTTP_ADDR: ":8080"
-      SILO_LOG_FORMAT: text
-      SILO_LOG_LEVEL: debug
-      SILO_DATABASE_URL: postgres://silo:silo@postgres:5432/silo?sslmode=disable
-      SILO_PUBLIC_URL: http://localhost:${SILO_DEV_WEB_PORT:-5173}
-      SILO_SECRET_KEY: ZGV2LW9ubHktZGV2LW9ubHktZGV2LW9ubHktZGV2MzI= # 32 B base64, dev ONLY
-      SILO_AUTH_MODE: imap
-      SILO_DEFAULT_IMAP_HOST: mailserver
-      SILO_DEFAULT_IMAP_PORT: "143"
-      SILO_DEFAULT_IMAP_TLS: none # dev only; prod requires implicit/starttls
-      SILO_DEFAULT_SMTP_HOST: mailserver
-      SILO_DEFAULT_SMTP_PORT: "587"
-      SILO_DEFAULT_SMTP_TLS: none
-      SILO_ALLOW_INSECURE_TRANSPORT: "true" # without it `none` is rejected at start-up
-      SILO_SYNC_MAX_CONNECTIONS_PER_ACCOUNT: ${SILO_SYNC_MAX_CONNECTIONS_PER_ACCOUNT:-3}
-      SILO_SYNC_INITIAL_CONCURRENCY: ${SILO_SYNC_INITIAL_CONCURRENCY:-2}
-      SILO_SYNC_POLL_INTERVAL: ${SILO_SYNC_POLL_INTERVAL:-5m}
-      SILO_SYNC_BACKFILL_RATE: ${SILO_SYNC_BACKFILL_RATE:-5MB/s}
-      SILO_MIRROR_MAX_MESSAGE_BYTES: ${SILO_MIRROR_MAX_MESSAGE_BYTES:-50MB}
-      SILO_MIRROR_QUOTA_PER_ACCOUNT: ${SILO_MIRROR_QUOTA_PER_ACCOUNT:-0}
-      SILO_UNDO_WINDOW: ${SILO_UNDO_WINDOW:-10s}
-      SILO_MAX_ATTACHMENT_BYTES: ${SILO_MAX_ATTACHMENT_BYTES:-25MB}
-      SILO_SYNC_KEYWORD_FOLDER_LIMIT: ${SILO_SYNC_KEYWORD_FOLDER_LIMIT:-26}
-    ports: ["${SILO_DEV_SERVER_PORT:-8080}:8080"]
+      MARSHMAIL_HTTP_ADDR: ":8080"
+      MARSHMAIL_LOG_FORMAT: text
+      MARSHMAIL_LOG_LEVEL: debug
+      MARSHMAIL_DATABASE_URL: postgres://marshmail:marshmail@postgres:5432/marshmail?sslmode=disable
+      MARSHMAIL_PUBLIC_URL: http://localhost:${MARSHMAIL_DEV_WEB_PORT:-5173}
+      MARSHMAIL_SECRET_KEY: ZGV2LW9ubHktZGV2LW9ubHktZGV2LW9ubHktZGV2MzI= # 32 B base64, dev ONLY
+      MARSHMAIL_AUTH_MODE: imap
+      MARSHMAIL_DEFAULT_IMAP_HOST: mailserver
+      MARSHMAIL_DEFAULT_IMAP_PORT: "143"
+      MARSHMAIL_DEFAULT_IMAP_TLS: none # dev only; prod requires implicit/starttls
+      MARSHMAIL_DEFAULT_SMTP_HOST: mailserver
+      MARSHMAIL_DEFAULT_SMTP_PORT: "587"
+      MARSHMAIL_DEFAULT_SMTP_TLS: none
+      MARSHMAIL_ALLOW_INSECURE_TRANSPORT: "true" # without it `none` is rejected at start-up
+      MARSHMAIL_SYNC_MAX_CONNECTIONS_PER_ACCOUNT: ${MARSHMAIL_SYNC_MAX_CONNECTIONS_PER_ACCOUNT:-3}
+      MARSHMAIL_SYNC_INITIAL_CONCURRENCY: ${MARSHMAIL_SYNC_INITIAL_CONCURRENCY:-2}
+      MARSHMAIL_SYNC_POLL_INTERVAL: ${MARSHMAIL_SYNC_POLL_INTERVAL:-5m}
+      MARSHMAIL_SYNC_BACKFILL_RATE: ${MARSHMAIL_SYNC_BACKFILL_RATE:-5MB/s}
+      MARSHMAIL_MIRROR_MAX_MESSAGE_BYTES: ${MARSHMAIL_MIRROR_MAX_MESSAGE_BYTES:-50MB}
+      MARSHMAIL_MIRROR_QUOTA_PER_ACCOUNT: ${MARSHMAIL_MIRROR_QUOTA_PER_ACCOUNT:-0}
+      MARSHMAIL_UNDO_WINDOW: ${MARSHMAIL_UNDO_WINDOW:-10s}
+      MARSHMAIL_MAX_ATTACHMENT_BYTES: ${MARSHMAIL_MAX_ATTACHMENT_BYTES:-25MB}
+      MARSHMAIL_SYNC_KEYWORD_FOLDER_LIMIT: ${MARSHMAIL_SYNC_KEYWORD_FOLDER_LIMIT:-26}
+    ports: ["${MARSHMAIL_DEV_SERVER_PORT:-8080}:8080"]
     depends_on:
       postgres:
         condition: service_healthy
       mailserver:
         condition: service_started
 
-  silo-web:
+  marshmail-web:
     image: node:22
     working_dir: /src
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
     volumes:
-      - ../silo-web:/src
+      - ../marshmail-web:/src
       # node_modules in a container volume: do not mix host (Windows) modules with Linux ones
       - web_node_modules:/src/node_modules
     environment:
-      VITE_API_PROXY: http://silo-server:8080
+      VITE_API_PROXY: http://marshmail-server:8080
       # a bind mount from Windows does not pass file events: the Vite watcher has to poll
       VITE_USE_POLLING: "1"
-    ports: ["${SILO_DEV_WEB_PORT:-5173}:5173"]
+    ports: ["${MARSHMAIL_DEV_WEB_PORT:-5173}:5173"]
 
 volumes:
   pgdata: {}

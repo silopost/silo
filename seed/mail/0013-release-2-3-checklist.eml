@@ -1,11 +1,11 @@
-From: =?utf-8?B?SmFuIETEhWJyb3dza2k=?= <jan.dabrowski@silo.test>
-To: Dev One <dev1@silo.test>, Dev Two <dev2@silo.test>, Dev Three
- <dev3@silo.test>
+From: =?utf-8?B?SmFuIETEhWJyb3dza2k=?= <jan.dabrowski@marshmail.test>
+To: Dev One <dev1@marshmail.test>, Dev Two <dev2@marshmail.test>, Dev Three
+ <dev3@marshmail.test>
 Subject: Release 2.3 checklist
 Date: Tue, 03 Nov 2026 09:00:00 +0100
-Message-ID: <seed-t3a@silo.test>
+Message-ID: <seed-t3a@marshmail.test>
 MIME-Version: 1.0
-X-Seed: silo-dev
+X-Seed: marshmail-dev
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: quoted-printable
 

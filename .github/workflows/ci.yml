@@ -23,13 +23,13 @@ jobs:
           # .env.example as the env file (an empty key and password pass config)
           docker compose --env-file .env.example -f docker-compose.yml config -q
           docker compose --env-file .env.example -f docker-compose.yml -f deploy/caddy/docker-compose.yml config -q
-          SILO_PUBLIC_URL=http://localhost:8080 docker compose --env-file .env.example -f docker-compose.yml -f deploy/http/docker-compose.yml config -q
+          MARSHMAIL_PUBLIC_URL=http://localhost:8080 docker compose --env-file .env.example -f docker-compose.yml -f deploy/http/docker-compose.yml config -q
           docker compose --env-file .env.example --env-file deploy/nginx/.env.example -f docker-compose.yml -f deploy/nginx/docker-compose.yml config -q
           docker compose --env-file .env.example -f docker-compose.yml -f deploy/caddy/docker-compose.yml -f docker-compose.build.yml config -q
       - name: caddy validate
         run: |
           for addr in example.com http://:8080; do
-            docker run --rm -v "$PWD/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -e SILO_SITE_ADDRESS="$addr" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile
+            docker run --rm -v "$PWD/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -e MARSHMAIL_SITE_ADDRESS="$addr" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile
           done
 
   lint:

@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **Applies to:** silo-server, silo-web
+- **Applies to:** marshmail-server, marshmail-web
 
 ## Context
 
-Gmail treats `UNREAD` as a label, and its API lets clients add and remove it through `addLabelIds`/`removeLabelIds`. In IMAP the read state is the standard `\Seen` flag (no flag = unread), and it belongs to the server, which is the source of truth for mail ([ADR 0005](0005-imap-source-of-truth.md)). Silo must keep Gmail parity in the API and UI while not drifting apart from other clients (Thunderbird, phone). Counters and lists are a hot path (budget < 50 ms).
+Gmail treats `UNREAD` as a label, and its API lets clients add and remove it through `addLabelIds`/`removeLabelIds`. In IMAP the read state is the standard `\Seen` flag (no flag = unread), and it belongs to the server, which is the source of truth for mail ([ADR 0005](0005-imap-source-of-truth.md)). Marshmail must keep Gmail parity in the API and UI while not drifting apart from other clients (Thunderbird, phone). Counters and lists are a hot path (budget < 50 ms).
 
 ## Decision
 

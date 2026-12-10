@@ -1,15 +1,15 @@
 # Overlay for the production stack (docker-compose.yml + any variant): images built from the sibling
-# repositories (../silo-server, ../silo-web) instead of ghcr.io - before images are published, or to
+# repositories (../marshmail-server, ../marshmail-web) instead of ghcr.io - before images are published, or to
 # test the production stack (smoke). Put it last, after the variant file:
 #   docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
-  silo-server:
-    image: silopost-local/silo-server:build
+  marshmail-server:
+    image: marshmail-local/marshmail-server:build
     build:
-      context: ../silo-server
+      context: ../marshmail-server
       target: prod
 
-  silo-web:
-    image: silopost-local/silo-web:build
+  marshmail-web:
+    image: marshmail-local/marshmail-web:build
     build:
-      context: ../silo-web
+      context: ../marshmail-web

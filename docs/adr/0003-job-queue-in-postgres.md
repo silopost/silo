@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **Applies to:** silo-server
+- **Applies to:** marshmail-server
 
 ## Context
 
-Silo needs a queue for IMAP write-back (`imap_op`), sending (`send`), snooze, GC, reindexing and more. One of the project principles is self-hosting with minimal dependencies: the MVP is Postgres, a single backend binary, a static frontend and Caddy. Operations on one IMAP account must be serialized. The volume ranges from a few to a few hundred operations per minute.
+Marshmail needs a queue for IMAP write-back (`imap_op`), sending (`send`), snooze, GC, reindexing and more. One of the project principles is self-hosting with minimal dependencies: the MVP is Postgres, a single backend binary, a static frontend and Caddy. Operations on one IMAP account must be serialized. The volume ranges from a few to a few hundred operations per minute.
 
 ## Decision
 
@@ -15,7 +15,7 @@ The queue is the `jobs` table in Postgres:
 - Jobs are claimed with `UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`, with `locked_until` as a lease.
 - A general pool (4 goroutines by default) handles jobs without an `account_id`; an `AccountWorker` claims the jobs of its account (`ORDER BY run_at, id`), which serializes operations per account.
 - Success = `DELETE`; failure = `run_at = now() + backoff(attempts)`; after `max_attempts` the status is `dead` (visible in the admin panel).
-- Wake-up through `LISTEN silo_jobs` + `pg_notify`, with polling every 5 s as a fallback.
+- Wake-up through `LISTEN marshmail_jobs` + `pg_notify`, with polling every 5 s as a fallback.
 - A job is created in **the same transaction** as the local change; undo is a `DELETE` in a transaction.
 - Kinds include `imap_op`, `send`, `snooze_wake`, `orphan_gc`, `blob_gc`, `reindex`, `filter_apply`, `keyword_rename` and `events_prune`.
 

@@ -1,6 +1,6 @@
-# Contributing to Silo
+# Contributing to Marshmail
 
-This document is the **primary source of conventions** for all four repositories: `silo`, `silo-server`, `silo-web` and `silo-mobile`. The other repositories link here.
+This document is the **primary source of conventions** for all four repositories: `marshmail`, `marshmail-server`, `marshmail-web` and `marshmail-mobile`. The other repositories link here.
 
 ## Language
 
@@ -34,15 +34,15 @@ feat(ui)!: replace label picker with command palette
 
 ## `.editorconfig`
 
-The shared file lives in the `silo` repository; it is copied unchanged to `silo-server`, `silo-web` and `silo-mobile`. Rules: UTF-8, LF, final newline, tabs for Go, 2 spaces for yaml/json/md/ts/tsx.
+The shared file lives in the `marshmail` repository; it is copied unchanged to `marshmail-server`, `marshmail-web` and `marshmail-mobile`. Rules: UTF-8, LF, final newline, tabs for Go, 2 spaces for yaml/json/md/ts/tsx.
 
 ## Versioning
 
-SemVer is **independent per repository**: `silo-server`, `silo-web` and `silo-mobile` have their own versions, and `silo` has a distribution version (a set of pinned image tags). The contract between them is the OpenAPI specification generated from the backend; before 1.0, breaking changes are recorded in [docs/compat-matrix.md](docs/compat-matrix.md).
+SemVer is **independent per repository**: `marshmail-server`, `marshmail-web` and `marshmail-mobile` have their own versions, and `marshmail` has a distribution version (a set of pinned image tags). The contract between them is the OpenAPI specification generated from the backend; before 1.0, breaking changes are recorded in [docs/compat-matrix.md](docs/compat-matrix.md).
 
 ## ADR
 
-Changing an architectural decision (or deviating from Gmail parity) requires an ADR in `docs/adr/` in the `silo` repository:
+Changing an architectural decision (or deviating from Gmail parity) requires an ADR in `docs/adr/` in the `marshmail` repository:
 
 1. Copy [`docs/adr/0000-template.md`](docs/adr/0000-template.md) to `NNNN-short-title.md` (next number).
 2. Fill in Status, Context, Decision, Consequences, Alternatives.
